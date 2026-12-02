@@ -15,8 +15,15 @@ if [ ! -d "$MOUNT_ROOT" ]; then
    return
 fi
 
-# Find newest matlab binary
-MATLAB_BIN=$(find "$MOUNT_ROOT" -maxdepth 3 -name "matlab" -type f -executable | sort -r | head -n 1)
+# Pinned release; set MATLAB_VERSION to override
+MATLAB_PINNED="${MATLAB_VERSION:-R2026a}"
+
+if [ -x "$MOUNT_ROOT/$MATLAB_PINNED/bin/matlab" ]; then
+   MATLAB_BIN="$MOUNT_ROOT/$MATLAB_PINNED/bin/matlab"
+else
+   # Pinned release not on the share: fall back to the newest one available
+   MATLAB_BIN=$(find "$MOUNT_ROOT" -maxdepth 3 -path "$MOUNT_ROOT/R*/bin/matlab" -type f -executable | sort -r | head -n 1)
+fi
 
 if [ -z "$MATLAB_BIN" ]; then
    return
@@ -28,15 +35,14 @@ MATLAB_HOME=$(dirname $(dirname "$MATLAB_BIN"))
 export MLM_LICENSE_FILE='1700@its-flexlm-lnx1.ucsd.edu'
 export PATH="$MATLAB_HOME/bin:$PATH"
 
-# Create Desktop shortcut
+# (Re)write Desktop shortcut every login so it tracks the selected release
 mkdir -p ~/Desktop
 
-if [ ! -f ~/Desktop/matlab.desktop ]; then
-   cat <<DESKTOP > ~/Desktop/matlab.desktop
+cat <<DESKTOP > ~/Desktop/matlab.desktop
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=MATLAB (Network)
+Name=MATLAB $(basename "$MATLAB_HOME") (Network)
 Comment=Network Mounted from $MATLAB_HOME
 Exec=$MATLAB_BIN -desktop
 Icon=applications-science
@@ -44,7 +50,7 @@ Terminal=false
 StartupNotify=true
 DESKTOP
 
-   chmod +x ~/Desktop/matlab.desktop
+chmod +x ~/Desktop/matlab.desktop
 
 # Turn off screen blanking for desktop 
 xset s off      # Disable screensaver timer
